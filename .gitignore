@@ -1,0 +1,19 @@
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!example.tfvars
+crash.log
+*.tfplan
+
+# Python
+__pycache__/
+*.pyc
+venv/
+.venv/
+
+# Secrets and local files
+.env
+*.pem
+.DS_Store
