@@ -1,0 +1,88 @@
+# Latest Amazon Linux 2023 AMI, published by AWS in Parameter Store.
+# More reliable than AMI name filters, and SSM Agent comes preinstalled.
+data "aws_ssm_parameter" "al2023" {
+  name = "/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64"
+}
+
+# ---------- Security group: HTTP in, everything out, NO SSH ----------
+resource "aws_security_group" "web" {
+  name        = "${var.name_prefix}-web-sg"
+  description = "Allow HTTP to the web app; no SSH (Session Manager only)"
+  vpc_id      = var.vpc_id
+
+  ingress {
+    description = "HTTP"
+    from_port   = 80
+    to_port     = 80
+    protocol    = "tcp"
+    cidr_blocks = var.allowed_http_cidrs
+  }
+
+  egress {
+    description = "All outbound (package installs, ECR, SSM, CloudWatch)"
+    from_port   = 0
+    to_port     = 0
+    protocol    = "-1"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+
+  tags = { Name = "${var.name_prefix}-web-sg" }
+}
+
+# ---------- IAM role the EC2 instance "wears" ----------
+resource "aws_iam_role" "ec2" {
+  name = "${var.name_prefix}-ec2-role"
+
+  # Trust policy: only the EC2 service may assume this role
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect    = "Allow"
+      Principal = { Service = "ec2.amazonaws.com" }
+      Action    = "sts:AssumeRole"
+    }]
+  })
+}
+
+# Lets Session Manager and Run Command manage the instance
+resource "aws_iam_role_policy_attachment" "ssm" {
+  role       = aws_iam_role.ec2.name
+  policy_arn = "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore"
+}
+
+# The "wrapper" that attaches a role to an EC2 instance
+resource "aws_iam_instance_profile" "ec2" {
+  name = "${var.name_prefix}-ec2-profile"
+  role = aws_iam_role.ec2.name
+}
+
+# ---------- EC2 instance ----------
+resource "aws_instance" "app" {
+  ami                    = data.aws_ssm_parameter.al2023.value
+  instance_type          = var.instance_type
+  subnet_id              = var.subnet_id
+  vpc_security_group_ids = [aws_security_group.web.id]
+  iam_instance_profile   = aws_iam_instance_profile.ec2.name
+
+  # Require IMDSv2 (session tokens) - blocks a common credential-theft trick
+  metadata_options {
+    http_tokens = "required"
+  }
+
+  root_block_device {
+    volume_size = 20
+    volume_type = "gp3"
+    encrypted   = true
+  }
+
+  # Runs once at first boot: install and start Docker
+  user_data = <<-EOF
+    #!/bin/bash
+    dnf update -y
+    dnf install -y docker
+    systemctl enable --now docker
+    usermod -aG docker ec2-user
+  EOF
+
+  tags = { Name = "${var.name_prefix}-app" }
+}
