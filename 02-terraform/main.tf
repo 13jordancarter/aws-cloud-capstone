@@ -1,0 +1,11 @@
+locals {
+  name_prefix = "${var.project_name}-${var.environment}" # e.g. capstone-dev
+}
+
+module "network" {
+  source = "./modules/network"
+
+  name_prefix         = local.name_prefix
+  vpc_cidr            = "10.0.0.0/16"
+  public_subnet_cidrs = ["10.0.1.0/24", "10.0.2.0/24"]
+}
