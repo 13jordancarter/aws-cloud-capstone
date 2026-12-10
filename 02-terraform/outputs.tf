@@ -13,3 +13,11 @@ output "instance_id" {
 output "public_ip" {
   value = module.compute.public_ip
 }
+
+output "config_bucket_name" {
+  value = module.app_config.bucket_name
+}
+
+output "app_secret_param_name" {
+  value = module.app_config.secret_param_name
+}

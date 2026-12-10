@@ -18,3 +18,11 @@ module "compute" {
   subnet_id   = module.network.public_subnet_ids[0]
 }
 
+
+module "app_config" {
+  source = "./modules/app_config"
+
+  name_prefix    = local.name_prefix
+  config_message = var.config_message
+  app_secret     = var.app_secret
+}

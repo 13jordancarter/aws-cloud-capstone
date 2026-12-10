@@ -16,3 +16,15 @@ variable "project_name" {
   default     = "capstone"
 }
 
+
+variable "config_message" {
+  description = "Message stored in the S3 config file"
+  type        = string
+  default     = "Hello from the S3 config file!"
+}
+
+variable "app_secret" {
+  description = "Demo secret stored in SSM (set in terraform.tfvars, never commit)"
+  type        = string
+  sensitive   = true
+}
