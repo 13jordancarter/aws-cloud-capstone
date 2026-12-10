@@ -21,3 +21,18 @@ variable "allowed_http_cidrs" {
   type        = list(string)
   default     = ["0.0.0.0/0"]
 }
+
+variable "ecr_repository_arn" {
+  description = "ECR repo the instance may pull from"
+  type        = string
+}
+
+variable "config_bucket_arn" {
+  description = "S3 bucket holding app config"
+  type        = string
+}
+
+variable "secret_param_arn" {
+  description = "SSM parameter the app may read"
+  type        = string
+}

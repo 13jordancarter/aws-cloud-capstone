@@ -50,6 +50,46 @@ resource "aws_iam_role_policy_attachment" "ssm" {
   policy_arn = "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore"
 }
 
+# Least-privilege access for the app: pull its image, read its config, read its secret
+resource "aws_iam_role_policy" "app_access" {
+  name = "${var.name_prefix}-app-access"
+  role = aws_iam_role.ec2.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Sid      = "EcrLogin"
+        Effect   = "Allow"
+        Action   = "ecr:GetAuthorizationToken"
+        Resource = "*" # this action can't be scoped to a repo
+      },
+      {
+        Sid    = "EcrPullAppImage"
+        Effect = "Allow"
+        Action = [
+          "ecr:BatchCheckLayerAvailability",
+          "ecr:GetDownloadUrlForLayer",
+          "ecr:BatchGetImage"
+        ]
+        Resource = var.ecr_repository_arn
+      },
+      {
+        Sid      = "ReadAppConfig"
+        Effect   = "Allow"
+        Action   = "s3:GetObject"
+        Resource = "${var.config_bucket_arn}/config/*" # only the config/ prefix
+      },
+      {
+        Sid      = "ReadAppSecret"
+        Effect   = "Allow"
+        Action   = "ssm:GetParameter"
+        Resource = var.secret_param_arn
+      }
+    ]
+  })
+}
+
 # The "wrapper" that attaches a role to an EC2 instance
 resource "aws_iam_instance_profile" "ec2" {
   name = "${var.name_prefix}-ec2-profile"

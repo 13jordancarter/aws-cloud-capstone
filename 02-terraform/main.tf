@@ -10,12 +10,20 @@ module "network" {
   public_subnet_cidrs = ["10.0.1.0/24", "10.0.2.0/24"]
 }
 
+# ECR lives in 01-bootstrap; look it up by name instead of sharing state
+data "aws_ecr_repository" "app" {
+  name = "capstone-app"
+}
+
 module "compute" {
   source = "./modules/compute"
 
-  name_prefix = local.name_prefix
-  vpc_id      = module.network.vpc_id
-  subnet_id   = module.network.public_subnet_ids[0]
+  name_prefix        = local.name_prefix
+  vpc_id             = module.network.vpc_id
+  subnet_id          = module.network.public_subnet_ids[0]
+  ecr_repository_arn = data.aws_ecr_repository.app.arn
+  config_bucket_arn  = module.app_config.bucket_arn
+  secret_param_arn   = module.app_config.secret_param_arn
 }
 
 
