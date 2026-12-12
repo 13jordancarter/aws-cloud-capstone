@@ -106,7 +106,8 @@ resource "aws_instance" "app" {
 
   # Require IMDSv2 (session tokens) - blocks a common credential-theft trick
   metadata_options {
-    http_tokens = "required"
+    http_tokens                 = "required"
+    http_put_response_hop_limit = 2 # lets Docker containers reach IMDS for role credentials
   }
 
   root_block_device {
@@ -116,13 +117,13 @@ resource "aws_instance" "app" {
   }
 
   # Runs once at first boot: install and start Docker
-  user_data = <<-EOF
-    #!/bin/bash
-    dnf update -y
-    dnf install -y docker
-    systemctl enable --now docker
-    usermod -aG docker ec2-user
-  EOF
-
-  tags = { Name = "${var.name_prefix}-app" }
+    user_data = templatefile("${path.module}/user_data.sh.tftpl", {
+    aws_region         = var.aws_region
+    ecr_registry       = split("/", var.ecr_repository_url)[0]
+    ecr_repository_url = var.ecr_repository_url
+    image_tag          = var.image_tag
+    config_bucket      = var.config_bucket_name
+    param_name         = var.secret_param_name
+  })
+  user_data_replace_on_change = true # new script → new instance
 }

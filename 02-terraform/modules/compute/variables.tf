@@ -36,3 +36,23 @@ variable "secret_param_arn" {
   description = "SSM parameter the app may read"
   type        = string
 }
+
+variable "aws_region" {
+  type = string
+}
+
+variable "ecr_repository_url" {
+  type = string
+}
+
+variable "image_tag" {
+  type = string
+}
+
+variable "config_bucket_name" {
+  type = string
+}
+
+variable "secret_param_name" {
+  type = string
+}

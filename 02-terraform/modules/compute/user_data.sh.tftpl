@@ -1,0 +1,20 @@
+#!/bin/bash
+# Rendered by Terraform templatefile(). Placeholder values are filled in by Terraform.
+set -euxo pipefail
+
+# Install and start Docker
+dnf install -y docker
+systemctl enable --now docker
+usermod -aG docker ec2-user
+
+# Log in to ECR using the instance role (no stored credentials)
+aws ecr get-login-password --region ${aws_region} \
+  | docker login --username AWS --password-stdin ${ecr_registry}
+
+# Pull and run the app: host port 80 -> container port 8080
+docker run -d --name capstone-app --restart unless-stopped -p 80:8080 \
+  -e APP_VERSION=${image_tag} \
+  -e CONFIG_BUCKET=${config_bucket} \
+  -e PARAM_NAME=${param_name} \
+  -e AWS_REGION=${aws_region} \
+  ${ecr_repository_url}:${image_tag}

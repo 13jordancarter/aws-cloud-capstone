@@ -28,3 +28,8 @@ variable "app_secret" {
   type        = string
   sensitive   = true
 }
+
+variable "image_tag" {
+  description = "Which image tag to deploy from ECR"
+  type        = string
+}
