@@ -1,0 +1,21 @@
+name: OIDC smoke test
+
+on:
+  workflow_dispatch: # run manually from the Actions tab
+
+permissions:
+  id-token: write # allow the job to request a GitHub OIDC token
+  contents: read
+
+jobs:
+  whoami:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Assume AWS role via OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: us-east-1
+
+      - name: Who am I?
+        run: aws sts get-caller-identity
