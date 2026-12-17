@@ -117,7 +117,7 @@ resource "aws_instance" "app" {
   }
 
   # Runs once at first boot: install and start Docker
-    user_data = templatefile("${path.module}/user_data.sh.tftpl", {
+  user_data = templatefile("${path.module}/user_data.sh.tftpl", {
     aws_region         = var.aws_region
     ecr_registry       = split("/", var.ecr_repository_url)[0]
     ecr_repository_url = var.ecr_repository_url

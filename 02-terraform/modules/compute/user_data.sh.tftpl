@@ -1,20 +1,54 @@
 #!/bin/bash
-# Rendered by Terraform templatefile(). Placeholder values are filled in by Terraform.
+# Rendered by Terraform templatefile(). Placeholders are filled in at plan time.
 set -euxo pipefail
 
-# Install and start Docker
+# ---------- Install and start Docker ----------
 dnf install -y docker
 systemctl enable --now docker
 usermod -aG docker ec2-user
 
-# Log in to ECR using the instance role (no stored credentials)
+# ---------- Write the deploy script ----------
+mkdir -p /opt/capstone
+cat > /opt/capstone/deploy.sh <<'DEPLOY'
+#!/bin/bash
+# Usage: deploy.sh <image-tag>
+set -euo pipefail
+
+TAG="$1"
+IMAGE="${ecr_repository_url}:$TAG"
+
+echo "Deploying $IMAGE"
+
+# Fresh ECR login every deploy (tokens expire after 12 hours)
 aws ecr get-login-password --region ${aws_region} \
   | docker login --username AWS --password-stdin ${ecr_registry}
 
-# Pull and run the app: host port 80 -> container port 8080
+docker pull "$IMAGE"
+
+# Replace the running container
+docker rm -f capstone-app || true
 docker run -d --name capstone-app --restart unless-stopped -p 80:8080 \
-  -e APP_VERSION=${image_tag} \
+  -e APP_VERSION="$TAG" \
   -e CONFIG_BUCKET=${config_bucket} \
   -e PARAM_NAME=${param_name} \
   -e AWS_REGION=${aws_region} \
-  ${ecr_repository_url}:${image_tag}
+  "$IMAGE"
+
+# Health check: up to 30 seconds
+for i in $(seq 1 15); do
+  if curl -fs http://localhost/health > /dev/null; then
+    echo "Deploy OK: $TAG"
+    exit 0
+  fi
+  sleep 2
+done
+
+echo "Health check FAILED for $TAG"
+docker logs --tail 50 capstone-app
+exit 1
+DEPLOY
+
+chmod +x /opt/capstone/deploy.sh
+
+# ---------- First deploy at boot ----------
+/opt/capstone/deploy.sh ${image_tag}
