@@ -21,7 +21,7 @@ AWS_REGION = os.environ.get("AWS_REGION", "us-east-1")
 def home():
     return jsonify(
         app="aws-cloud-capstone",
-        message="Hello from a container on EC2!",
+        message="Deployed automatically by GitHub Actions!",
         version=APP_VERSION,
         host=socket.gethostname(),
     )
