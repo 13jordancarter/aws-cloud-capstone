@@ -21,3 +21,7 @@ output "config_bucket_name" {
 output "app_secret_param_name" {
   value = module.app_config.secret_param_name
 }
+
+output "app_log_group" {
+  value = module.compute.log_group_name
+}

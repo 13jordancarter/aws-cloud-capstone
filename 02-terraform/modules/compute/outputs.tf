@@ -13,3 +13,7 @@ output "security_group_id" {
 output "ec2_role_name" {
   value = aws_iam_role.ec2.name
 }
+
+output "log_group_name" {
+  value = aws_cloudwatch_log_group.app.name
+}

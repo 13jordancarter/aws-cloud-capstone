@@ -28,6 +28,9 @@ docker pull "$IMAGE"
 # Replace the running container
 docker rm -f capstone-app || true
 docker run -d --name capstone-app --restart unless-stopped -p 80:8080 \
+  --log-driver awslogs \
+  --log-opt awslogs-region=${aws_region} \
+  --log-opt awslogs-group=${log_group_name} \
   -e APP_VERSION="$TAG" \
   -e CONFIG_BUCKET=${config_bucket} \
   -e PARAM_NAME=${param_name} \

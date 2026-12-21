@@ -50,6 +50,13 @@ resource "aws_iam_role_policy_attachment" "ssm" {
   policy_arn = "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore"
 }
 
+# ---------- CloudWatch Logs: where the container's output goes ----------
+resource "aws_cloudwatch_log_group" "app" {
+  name              = "/${var.name_prefix}/app"
+  retention_in_days = 7 # keep costs near zero; logs auto-expire
+}
+
+
 # Least-privilege access for the app: pull its image, read its config, read its secret
 resource "aws_iam_role_policy" "app_access" {
   name = "${var.name_prefix}-app-access"
@@ -85,6 +92,15 @@ resource "aws_iam_role_policy" "app_access" {
         Effect   = "Allow"
         Action   = "ssm:GetParameter"
         Resource = var.secret_param_arn
+      },
+      {
+        Sid    = "WriteAppLogs"
+        Effect = "Allow"
+        Action = [
+          "logs:CreateLogStream",
+          "logs:PutLogEvents"
+        ]
+        Resource = "${aws_cloudwatch_log_group.app.arn}:*"
       }
     ]
   })
@@ -124,6 +140,7 @@ resource "aws_instance" "app" {
     image_tag          = var.image_tag
     config_bucket      = var.config_bucket_name
     param_name         = var.secret_param_name
+    log_group_name     = aws_cloudwatch_log_group.app.name
   })
   user_data_replace_on_change = true # new script → new instance
 }
