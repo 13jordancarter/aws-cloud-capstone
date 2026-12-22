@@ -9,3 +9,7 @@ output "ecr_repository_url" {
 output "github_deploy_role_arn" {
   value = aws_iam_role.github_deploy.arn
 }
+
+output "cloudtrail_bucket_name" {
+  value = aws_s3_bucket.cloudtrail.bucket
+}
