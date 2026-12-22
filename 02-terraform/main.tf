@@ -39,3 +39,14 @@ module "app_config" {
   config_message = var.config_message
   app_secret     = var.app_secret
 }
+
+
+module "monitoring" {
+  source = "./modules/monitoring"
+
+  name_prefix    = local.name_prefix
+  aws_region     = var.aws_region
+  instance_id    = module.compute.instance_id
+  log_group_name = module.compute.log_group_name
+  alert_email    = var.alert_email
+}

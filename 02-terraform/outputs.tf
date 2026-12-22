@@ -25,3 +25,11 @@ output "app_secret_param_name" {
 output "app_log_group" {
   value = module.compute.log_group_name
 }
+
+output "cpu_alarm_name" {
+  value = module.monitoring.cpu_alarm_name
+}
+
+output "dashboard_url" {
+  value = "https://${var.aws_region}.console.aws.amazon.com/cloudwatch/home?region=${var.aws_region}#dashboards/dashboard/${module.monitoring.dashboard_name}"
+}

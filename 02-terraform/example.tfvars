@@ -1,1 +1,2 @@
-app_secret = "CHANGE_ME"
+app_secret  = "CHANGE_ME"
+alert_email = "you@example.com"
