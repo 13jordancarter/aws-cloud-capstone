@@ -81,6 +81,13 @@ resource "aws_iam_role_policy" "github_deploy" {
           "ec2:DescribeInstances"
         ]
         Resource = "*"
+      },
+
+      {
+        Sid      = "RecordDeployedTag"
+        Effect   = "Allow"
+        Action   = ["ssm:GetParameter", "ssm:PutParameter"]
+        Resource = aws_ssm_parameter.deployed_tag.arn
       }
     ]
   })

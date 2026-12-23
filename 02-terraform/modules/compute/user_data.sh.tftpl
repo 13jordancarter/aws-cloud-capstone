@@ -53,5 +53,7 @@ DEPLOY
 
 chmod +x /opt/capstone/deploy.sh
 
-# ---------- First deploy at boot ----------
-/opt/capstone/deploy.sh ${image_tag}
+# ---------- First deploy at boot: whatever the pipeline last released ----------
+TAG=$(aws ssm get-parameter --name ${deployed_tag_param} --region ${aws_region} \
+  --query Parameter.Value --output text)
+/opt/capstone/deploy.sh "$TAG"

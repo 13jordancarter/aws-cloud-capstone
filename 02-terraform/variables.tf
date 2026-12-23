@@ -29,11 +29,6 @@ variable "app_secret" {
   sensitive   = true
 }
 
-variable "image_tag" {
-  description = "Which image tag to deploy from ECR"
-  type        = string
-}
-
 variable "alert_email" {
   description = "Where alarm emails go (set in terraform.tfvars)"
   type        = string

@@ -101,6 +101,12 @@ resource "aws_iam_role_policy" "app_access" {
           "logs:PutLogEvents"
         ]
         Resource = "${aws_cloudwatch_log_group.app.arn}:*"
+      },
+      {
+        Sid      = "ReadDeployedTag"
+        Effect   = "Allow"
+        Action   = "ssm:GetParameter"
+        Resource = var.deployed_tag_param_arn
       }
     ]
   })
@@ -137,7 +143,7 @@ resource "aws_instance" "app" {
     aws_region         = var.aws_region
     ecr_registry       = split("/", var.ecr_repository_url)[0]
     ecr_repository_url = var.ecr_repository_url
-    image_tag          = var.image_tag
+    deployed_tag_param = var.deployed_tag_param_name
     config_bucket      = var.config_bucket_name
     param_name         = var.secret_param_name
     log_group_name     = aws_cloudwatch_log_group.app.name

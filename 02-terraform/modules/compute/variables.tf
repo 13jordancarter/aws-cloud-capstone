@@ -45,7 +45,12 @@ variable "ecr_repository_url" {
   type = string
 }
 
-variable "image_tag" {
+variable "deployed_tag_param_name" {
+  description = "SSM parameter holding the tag to deploy at boot"
+  type        = string
+}
+
+variable "deployed_tag_param_arn" {
   type = string
 }
 

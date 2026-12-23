@@ -15,20 +15,27 @@ data "aws_ecr_repository" "app" {
   name = "capstone-app"
 }
 
+
+# Release record lives in 01-bootstrap; the pipeline keeps it up to date
+data "aws_ssm_parameter" "deployed_tag" {
+  name = "/capstone/app/deployed-tag"
+}
+
 module "compute" {
   source = "./modules/compute"
 
-  name_prefix        = local.name_prefix
-  vpc_id             = module.network.vpc_id
-  subnet_id          = module.network.public_subnet_ids[0]
-  ecr_repository_arn = data.aws_ecr_repository.app.arn
-  config_bucket_arn  = module.app_config.bucket_arn
-  secret_param_arn   = module.app_config.secret_param_arn
-  aws_region         = var.aws_region
-  ecr_repository_url = data.aws_ecr_repository.app.repository_url
-  image_tag          = var.image_tag
-  config_bucket_name = module.app_config.bucket_name
-  secret_param_name  = module.app_config.secret_param_name
+  name_prefix             = local.name_prefix
+  vpc_id                  = module.network.vpc_id
+  subnet_id               = module.network.public_subnet_ids[0]
+  ecr_repository_arn      = data.aws_ecr_repository.app.arn
+  config_bucket_arn       = module.app_config.bucket_arn
+  secret_param_arn        = module.app_config.secret_param_arn
+  aws_region              = var.aws_region
+  ecr_repository_url      = data.aws_ecr_repository.app.repository_url
+  deployed_tag_param_name = data.aws_ssm_parameter.deployed_tag.name
+  deployed_tag_param_arn  = data.aws_ssm_parameter.deployed_tag.arn
+  config_bucket_name      = module.app_config.bucket_name
+  secret_param_name       = module.app_config.secret_param_name
 }
 
 
