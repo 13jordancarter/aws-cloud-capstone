@@ -1,0 +1,5 @@
+# Accepted CRITICAL vulnerabilities (reviewed, time-limited exceptions)
+# Format: CVE-ID  EXPIRES(YYYY-MM-DD)  REASON
+# An expired exception stops counting, so the gate blocks again until it's re-reviewed.
+CVE-2026-151128  2027-01-31  perl in Debian 13 base image; no fixed package available (apt-get upgrade 2026-12-26); app never invokes perl
+CVE-2026-151129  2027-01-31  perl in Debian 13 base image; no fixed package available (apt-get upgrade 2026-12-26); app never invokes perl

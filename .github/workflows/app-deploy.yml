@@ -64,9 +64,9 @@ jobs:
           # Poll for the scan: it can take a few seconds to even appear after a push
           STATUS="NONE"
           for i in $(seq 1 30); do
-            STATUS=$(aws ecr describe-images --repository-name "$ECR_REPOSITORY" \
-              --image-ids imageTag="$IMAGE_TAG" \
-              --query "imageDetails[0].imageScanStatus.status" --output text 2>/dev/null || echo "NONE")
+            STATUS=$(aws ecr describe-image-scan-findings --repository-name "$ECR_REPOSITORY" \
+              --image-id imageTag="$IMAGE_TAG" \
+              --query "imageScanStatus.status" --output text 2>/dev/null || echo "NONE")
             echo "Scan status (attempt $i): $STATUS"
             if [ "$STATUS" = "COMPLETE" ]; then break; fi
             if [ "$STATUS" = "FAILED" ]; then echo "::error::ECR scan failed"; exit 1; fi
@@ -90,11 +90,36 @@ jobs:
               --output text | awk -F'\t' '{print "| "$1" | "$2" | "$3" | "$4" |"}'
           } >> "$GITHUB_STEP_SUMMARY"
 
-          CRITICAL=$(echo "$COUNTS" | jq -r '.CRITICAL // 0')
-          if [ "$CRITICAL" -gt 0 ]; then
-            echo "::error::$CRITICAL CRITICAL vulnerabilities found - blocking deploy"
+          # CVEs found at CRITICAL severity in this image
+          FOUND=$(aws ecr describe-image-scan-findings --repository-name "$ECR_REPOSITORY" \
+            --image-id imageTag="$IMAGE_TAG" \
+            --query "imageScanFindings.findings[?severity=='CRITICAL'].name" --output text \
+            | tr '\t' '\n' | grep -v '^$' | sort -u || true)
+
+          # Accepted CVEs whose exception has not expired
+          TODAY=$(date +%F)
+          ACCEPTED=$(grep -E '^CVE-' .github/accepted-cves.txt | while read -r CVE EXPIRES REASON; do
+            if [[ "$TODAY" > "$EXPIRES" ]]; then
+              echo "::warning::Exception for $CVE expired on $EXPIRES - needs review" >&2
+            else
+              echo "$CVE"
+            fi
+          done | sort -u)
+
+          # Anything critical that is NOT accepted blocks the deploy
+          BLOCKING=$(comm -23 <(echo "$FOUND") <(echo "$ACCEPTED") | grep -v '^$' || true)
+
+          {
+            echo ""
+            echo "**Accepted exceptions:** $(echo $ACCEPTED)"
+            echo "**Blocking CRITICAL:** ${BLOCKING:-none}"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          if [ -n "$BLOCKING" ]; then
+            echo "::error::Unaccepted CRITICAL vulnerabilities: $(echo $BLOCKING) - blocking deploy"
             exit 1
           fi
+          echo "No unaccepted CRITICAL findings - OK to deploy"
 
       - name: Find the running capstone instance
         run: |

@@ -1,6 +1,11 @@
 #Small official python image (matches local python 3.14)
 FROM python:3.14-slim
 
+# Apply the latest Debian security fixes on top of the base image
+RUN apt-get update \
+ && apt-get upgrade -y --no-install-recommends \
+ && rm -rf /var/lib/apt/lists/*
+
 #Don't write .pyc files; print logs immediately (important for docker logs / Cloudwatch)
 ENV PYTHONDONTWRITEBYTECODE=1 \	
     PYTHONUNBUFFERED=1
