@@ -59,7 +59,7 @@ jobs:
           docker build --pull --provenance=false -t "$IMAGE" ./03-app
           docker push "$IMAGE"
 
-            - name: Wait for ECR scan and report findings
+      - name: Wait for ECR scan and report findings
         run: |
           # Poll for the scan: it can take a few seconds to even appear after a push
           STATUS="NONE"
