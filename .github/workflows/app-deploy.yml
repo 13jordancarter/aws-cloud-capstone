@@ -96,3 +96,10 @@ jobs:
           curl -fsS "http://$IP/health"
           echo
           curl -fsS "http://$IP/"
+
+
+      - name: Record deployed tag (release record)
+        run: |
+          aws ssm put-parameter --name /capstone/app/deployed-tag \
+            --value "$IMAGE_TAG" --type String --overwrite
+          echo "Release record updated: $IMAGE_TAG"
