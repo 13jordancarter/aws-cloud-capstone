@@ -60,9 +60,18 @@ jobs:
           docker push "$IMAGE"
 
       - name: Wait for ECR scan and report findings
-        if: steps.check.outputs.exists == 'false'
         run: |
-          aws ecr wait image-scan-complete --repository-name "$ECR_REPOSITORY" --image-id imageTag="$IMAGE_TAG"
+                - name: Wait for ECR scan and report findings
+        run: |
+          # Poll for the scan: it can take a few seconds to even appear after a push
+          STATUS="NONE"
+          for i in $(seq 1 30); do
+            ...the loop...
+          done
+          if [ "$STATUS" != "COMPLETE" ]; then echo "::error::Scan did not complete within 5 minutes"; exit 1; fi
+
+          COUNTS=$(aws ecr describe-image-scan-findings --repository-name "$ECR_REPOSITORY" \
+          ...rest of the step unchanged...
 
           COUNTS=$(aws ecr describe-image-scan-findings --repository-name "$ECR_REPOSITORY" \
             --image-id imageTag="$IMAGE_TAG" --query "imageScanFindings.findingSeverityCounts" --output json)
