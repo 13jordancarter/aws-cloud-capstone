@@ -59,6 +59,33 @@ jobs:
           docker build --pull --provenance=false -t "$IMAGE" ./03-app
           docker push "$IMAGE"
 
+      - name: Wait for ECR scan and report findings
+        if: steps.check.outputs.exists == 'false'
+        run: |
+          aws ecr wait image-scan-complete --repository-name "$ECR_REPOSITORY" --image-id imageTag="$IMAGE_TAG"
+
+          COUNTS=$(aws ecr describe-image-scan-findings --repository-name "$ECR_REPOSITORY" \
+            --image-id imageTag="$IMAGE_TAG" --query "imageScanFindings.findingSeverityCounts" --output json)
+          echo "Severity counts: $COUNTS"
+
+          {
+            echo "## Image scan: \`$IMAGE_TAG\`"
+            echo ""
+            echo "Severity counts: \`$COUNTS\`"
+            echo ""
+            echo "| Severity | CVE | Package | Version |"
+            echo "|---|---|---|---|"
+            aws ecr describe-image-scan-findings --repository-name "$ECR_REPOSITORY" --image-id imageTag="$IMAGE_TAG" \
+              --query "imageScanFindings.findings[?severity=='CRITICAL' || severity=='HIGH'].[severity,name,attributes[?key=='package_name']|[0].value,attributes[?key=='package_version']|[0].value]" \
+              --output text | awk -F'\t' '{print "| "$1" | "$2" | "$3" | "$4" |"}'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          CRITICAL=$(echo "$COUNTS" | jq -r '.CRITICAL // 0')
+          if [ "$CRITICAL" -gt 0 ]; then
+            echo "::error::$CRITICAL CRITICAL vulnerabilities found - blocking deploy"
+            exit 1
+          fi    
+
       - name: Find the running capstone instance
         run: |
           INSTANCE_ID=$(aws ec2 describe-instances \
