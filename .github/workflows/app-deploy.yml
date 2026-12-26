@@ -61,8 +61,6 @@ jobs:
 
       - name: Wait for ECR scan and report findings
         run: |
-                - name: Wait for ECR scan and report findings
-        run: |
           # Poll for the scan: it can take a few seconds to even appear after a push
           STATUS="NONE"
           for i in $(seq 1 30); do
