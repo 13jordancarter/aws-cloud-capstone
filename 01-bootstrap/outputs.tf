@@ -13,3 +13,11 @@ output "github_deploy_role_arn" {
 output "cloudtrail_bucket_name" {
   value = aws_s3_bucket.cloudtrail.bucket
 }
+
+output "tf_plan_role_arn" {
+  value = aws_iam_role.tf_plan.arn
+}
+
+output "tf_apply_role_arn" {
+  value = aws_iam_role.tf_apply.arn
+}
