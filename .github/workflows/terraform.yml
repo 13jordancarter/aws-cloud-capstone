@@ -1,0 +1,117 @@
+name: Terraform
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "02-terraform/**"
+      - ".github/workflows/terraform.yml"
+  push:
+    branches: [main]
+    paths:
+      - "02-terraform/**"
+      - ".github/workflows/terraform.yml"
+  workflow_dispatch:
+
+permissions:
+  id-token: write       # OIDC
+  contents: read
+  pull-requests: write  # post the plan as a PR comment
+
+concurrency:
+  group: terraform-dev  # never two Terraform runs at once
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: us-east-1
+  TF_IN_AUTOMATION: "true"
+  TF_VAR_app_secret: ${{ secrets.TF_VAR_app_secret }}   # Terraform reads TF_VAR_* automatically
+  TF_VAR_alert_email: ${{ secrets.TF_VAR_alert_email }}
+
+defaults:
+  run:
+    working-directory: 02-terraform
+
+jobs:
+  plan:
+    name: Plan (read-only)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v4
+
+      - name: Install Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.16.2   # same version as my VM
+          terraform_wrapper: false
+
+      - name: Assume read-only plan role (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.TF_PLAN_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Format check
+        run: terraform fmt -check -recursive
+
+      - name: Init
+        run: terraform init -input=false
+
+      - name: Validate
+        run: terraform validate
+
+      - name: Plan
+        run: terraform plan -input=false -no-color | tee plan.txt
+
+      - name: Write plan summary
+        run: |
+          {
+            echo "## Terraform plan (dev)"
+            echo '```'
+            grep -E '^(Plan:|No changes)' plan.txt || echo "See full plan"
+            echo '```'
+            echo "<details><summary>Full plan</summary>"
+            echo ""
+            echo '```'
+            head -c 60000 plan.txt
+            echo '```'
+            echo "</details>"
+          } > plan.md
+          cat plan.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Comment plan on the pull request
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh pr comment ${{ github.event.pull_request.number }} --body-file plan.md
+
+  apply:
+    name: Apply (needs approval)
+    needs: plan
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    environment: dev      # pauses here until a reviewer approves
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v4
+
+      - name: Install Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.16.2
+          terraform_wrapper: false
+
+      - name: Assume apply role (OIDC, only after approval)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.TF_APPLY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Init
+        run: terraform init -input=false
+
+      - name: Plan and apply exactly that plan
+        run: |
+          terraform plan -input=false -no-color -out=tfplan
+          terraform apply -input=false tfplan
