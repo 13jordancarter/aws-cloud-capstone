@@ -33,3 +33,7 @@ output "cpu_alarm_name" {
 output "dashboard_url" {
   value = "https://${var.aws_region}.console.aws.amazon.com/cloudwatch/home?region=${var.aws_region}#dashboards/dashboard/${module.monitoring.dashboard_name}"
 }
+
+output "alb_url" {
+  value = "http://${module.alb.alb_dns_name}"
+}
