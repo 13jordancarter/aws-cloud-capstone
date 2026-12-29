@@ -49,6 +49,28 @@ resource "aws_cloudwatch_metric_alarm" "status_check" {
   alarm_actions = [aws_sns_topic.alerts.arn]
 }
 
+# ---------- Alarm 3: ALB has unhealthy targets (Scenario 1: website down) ----------
+resource "aws_cloudwatch_metric_alarm" "alb_unhealthy" {
+  alarm_name          = "${var.name_prefix}-alb-unhealthy-targets"
+  alarm_description   = "Load balancer reports unhealthy targets for 3 minutes"
+  namespace           = "AWS/ApplicationELB"
+  metric_name         = "UnHealthyHostCount"
+  statistic           = "Maximum"
+  period              = 60
+  evaluation_periods  = 3 # ignores the brief blip during a normal deploy
+  threshold           = 0
+  comparison_operator = "GreaterThanThreshold"
+  treat_missing_data  = "notBreaching"
+
+  dimensions = {
+    LoadBalancer = var.alb_arn_suffix
+    TargetGroup  = var.target_group_arn_suffix
+  }
+
+  alarm_actions = [aws_sns_topic.alerts.arn]
+  ok_actions    = [aws_sns_topic.alerts.arn]
+}
+
 # ---------- Dashboard: one screen for the whole app ----------
 resource "aws_cloudwatch_dashboard" "main" {
   dashboard_name = "${var.name_prefix}-dashboard"
@@ -82,7 +104,8 @@ resource "aws_cloudwatch_dashboard" "main" {
           title = "Alarm status"
           alarms = [
             aws_cloudwatch_metric_alarm.cpu_high.arn,
-            aws_cloudwatch_metric_alarm.status_check.arn
+            aws_cloudwatch_metric_alarm.status_check.arn,
+            aws_cloudwatch_metric_alarm.alb_unhealthy.arn
           ]
         }
       },
@@ -97,6 +120,25 @@ resource "aws_cloudwatch_dashboard" "main" {
           region = var.aws_region
           query  = "SOURCE '${var.log_group_name}' | fields @timestamp, @message | sort @timestamp desc | limit 25"
           view   = "table"
+        }
+      },
+      {
+        type   = "metric"
+        x      = 0
+        y      = 14
+        width  = 24
+        height = 6
+        properties = {
+          title  = "Load balancer: healthy targets, requests, 5xx errors"
+          region = var.aws_region
+          stat   = "Sum"
+          period = 60
+          metrics = [
+            ["AWS/ApplicationELB", "HealthyHostCount", "TargetGroup", var.target_group_arn_suffix, "LoadBalancer", var.alb_arn_suffix, { stat = "Minimum" }],
+            ["AWS/ApplicationELB", "RequestCount", "LoadBalancer", var.alb_arn_suffix],
+            ["AWS/ApplicationELB", "HTTPCode_Target_5XX_Count", "LoadBalancer", var.alb_arn_suffix],
+            ["AWS/ApplicationELB", "HTTPCode_ELB_5XX_Count", "LoadBalancer", var.alb_arn_suffix]
+          ]
         }
       }
     ]
