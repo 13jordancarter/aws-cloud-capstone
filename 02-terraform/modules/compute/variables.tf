@@ -61,3 +61,8 @@ variable "config_bucket_name" {
 variable "secret_param_name" {
   type = string
 }
+
+variable "alb_security_group_id" {
+  description = "Only this security group may reach the instance on port 80"
+  type        = string
+}

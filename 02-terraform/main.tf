@@ -10,6 +10,15 @@ module "network" {
   public_subnet_cidrs = ["10.0.1.0/24", "10.0.2.0/24"]
 }
 
+
+module "alb" {
+  source = "./modules/alb"
+
+  name_prefix       = local.name_prefix
+  vpc_id            = module.network.vpc_id
+  public_subnet_ids = module.network.public_subnet_ids
+}
+
 # ECR lives in 01-bootstrap; look it up by name instead of sharing state
 data "aws_ecr_repository" "app" {
   name = "capstone-app"
@@ -36,6 +45,7 @@ module "compute" {
   deployed_tag_param_arn  = data.aws_ssm_parameter.deployed_tag.arn
   config_bucket_name      = module.app_config.bucket_name
   secret_param_name       = module.app_config.secret_param_name
+  alb_security_group_id   = module.alb.alb_security_group_id
 }
 
 
@@ -56,4 +66,12 @@ module "monitoring" {
   instance_id    = module.compute.instance_id
   log_group_name = module.compute.log_group_name
   alert_email    = var.alert_email
+}
+
+
+# Register the instance with the ALB (lives in the root to avoid a module cycle)
+resource "aws_lb_target_group_attachment" "app" {
+  target_group_arn = module.alb.target_group_arn
+  target_id        = module.compute.instance_id
+  port             = 80
 }
