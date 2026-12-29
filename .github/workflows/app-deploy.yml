@@ -151,14 +151,25 @@ jobs:
           echo "SSM status: $STATUS"
           [ "$STATUS" = "Success" ]   # fail this step unless the deploy succeeded
 
-      - name: Smoke test from outside
+      - name: Smoke test through the load balancer
         run: |
-          IP=$(aws ec2 describe-instances --instance-ids "$INSTANCE_ID" \
-            --query "Reservations[0].Instances[0].PublicIpAddress" --output text)
-          curl -fsS "http://$IP/health"
-          echo
-          curl -fsS "http://$IP/"
+          ALB_DNS=$(aws elbv2 describe-load-balancers --names capstone-dev-alb \
+            --query "LoadBalancers[0].DNSName" --output text)
+          echo "Testing http://$ALB_DNS"
 
+          for i in $(seq 1 12); do
+            if curl -fsS "http://$ALB_DNS/health"; then
+              echo
+              curl -fsS "http://$ALB_DNS/"
+              echo
+              exit 0
+            fi
+            echo "ALB not serving yet (attempt $i) - target may still be passing health checks; retrying in 10s"
+            sleep 10
+          done
+
+          echo "::error::Smoke test through the ALB failed after 2 minutes"
+          exit 1
 
       - name: Record deployed tag (release record)
         run: |

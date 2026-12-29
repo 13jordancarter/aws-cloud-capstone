@@ -61,11 +61,13 @@ module "app_config" {
 module "monitoring" {
   source = "./modules/monitoring"
 
-  name_prefix    = local.name_prefix
-  aws_region     = var.aws_region
-  instance_id    = module.compute.instance_id
-  log_group_name = module.compute.log_group_name
-  alert_email    = var.alert_email
+  name_prefix             = local.name_prefix
+  aws_region              = var.aws_region
+  instance_id             = module.compute.instance_id
+  log_group_name          = module.compute.log_group_name
+  alert_email             = var.alert_email
+  alb_arn_suffix          = module.alb.alb_arn_suffix
+  target_group_arn_suffix = module.alb.target_group_arn_suffix
 }
 
 

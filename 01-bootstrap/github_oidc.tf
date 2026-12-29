@@ -88,6 +88,17 @@ resource "aws_iam_role_policy" "github_deploy" {
         Effect   = "Allow"
         Action   = ["ssm:GetParameter", "ssm:PutParameter"]
         Resource = aws_ssm_parameter.deployed_tag.arn
+      },
+
+      {
+        Sid    = "FindLoadBalancer"
+        Effect = "Allow"
+        Action = [
+          "elasticloadbalancing:DescribeLoadBalancers",
+          "elasticloadbalancing:DescribeTargetHealth",
+          "elasticloadbalancing:DescribeTargetGroups"
+        ]
+        Resource = "*" # ELB Describe* actions don't support resource-level scoping
       }
     ]
   })

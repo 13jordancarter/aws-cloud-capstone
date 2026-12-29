@@ -24,3 +24,13 @@ variable "cpu_threshold" {
   type        = number
   default     = 70
 }
+
+variable "alb_arn_suffix" {
+  description = "ALB identifier used by CloudWatch metrics"
+  type        = string
+}
+
+variable "target_group_arn_suffix" {
+  description = "Target group identifier used by CloudWatch metrics"
+  type        = string
+}
