@@ -33,3 +33,11 @@ Scenarios run on purpose to practice diagnosing problems from evidence.
 - **Root cause:** The `ReadAppConfig` statement was removed from the instance role's policy by hand.
 - **Fix:** `terraform apply` restored the policy from code; `/info` returned the S3 message again.
 - **Lesson / prevention:** `/health` only checks that the process is alive, so dependency failures don't trip the ALB or alarms. Add a log-based alarm on `AccessDenied` (or a synthetic check of `/info`); make IAM changes only through Terraform PRs.
+
+
+## Scenario 5: High CPU
+- **Symptom:** "Server seems slow" report; `capstone-dev-cpu-high` ALARM email ~ 5 minutes after the load started. Site still returned 200 (the app was idle, so it still got CPU time).
+- **Investigation:** `top` via SSM Run Command showed two `yes` processes at ~100% and ~94%; `docker stats` showed the app container at 0.01%, so the app wasn't the cause. CloudWatch CPUUtilization (5-minute averages) climbed from ~50% (partial first window) to ~100%; the dashboard showed it crossing the 70% threshold line.
+- **Root cause:** Two runaway processes on the host consuming both vCPUs.
+- **Fix:** `pkill yes` via SSM Run Command; CPU returned to idle, alarm went back to OK (OK email).
+- **Lessons:** Check *what* is using the CPU before restarting or scaling the app. Alarm speed depends on metric resolution: basic monitoring (5-minute) vs. detailed monitoring (1-minute, extra cost). On burstable t3 instances, sustained high CPU also uses up CPU credits.
