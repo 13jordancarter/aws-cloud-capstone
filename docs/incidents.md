@@ -17,3 +17,19 @@ Scenarios run on purpose to practice diagnosing problems from evidence.
 - **Root cause:** (1) typo `aws_lb_target_group.ap` → undeclared resource; (2) `vpc_id` commented out → missing required argument (no default); (3) `public_subnet_ids[0]` passed a string where the module requires a list (ALB needs 2+ subnets).
 - **Fix:** Reverted the bad changes (`git restore`), `validate` passed.
 - **Prevention:** The Terraform pipeline runs `fmt -check` and `validate` on every pull request, so these errors block the PR before anything reaches AWS.
+
+
+## Scenario 3: App won't start (502 Bad Gateway)
+- **Symptom:** ALB URL returned 502 Bad Gateway.
+- **Investigation:** Target unhealthy, reason `Target.FailedHealthChecks` (path reachable, app not answering). Via SSM: `curl localhost/health` failed and `docker ps -a` showed the container `Restarting` (crash loop). CloudWatch Logs: gunicorn "Failed to find attribute 'appp' in 'app'".
+- **Root cause:** Container started by hand with a wrong app reference (`app:appp` instead of `app:app`), so gunicorn exited on every start and Docker kept restarting it.
+- **Fix:** Redeployed through the standard path (`/opt/capstone/deploy.sh <tag>` via SSM Run Command); health check passed, site back to 200.
+- **Prevention:** Only deploy through the pipeline/`deploy.sh`, which uses the image's built-in command and fails the deploy if `/health` doesn't respond.
+
+
+## Scenario 4: EC2 can't read S3 (partial outage)
+- **Symptom:** Site up (`/health` 200, ALB healthy, no alarms), but `/info` showed `AccessDenied` calling `s3:GetObject`.
+- **Investigation:** The error named who (the `capstone-dev-ec2-role` assumed-role session), the action (`s3:GetObject`), the resource (`config/message.txt`) and the reason ("no identity-based policy allows"). The role's inline policy had no S3 statement; the IAM policy simulator returned `implicitDeny`; CloudTrail `PutRolePolicy` showed <user> at <time>; `terraform plan` showed the drift.
+- **Root cause:** The `ReadAppConfig` statement was removed from the instance role's policy by hand.
+- **Fix:** `terraform apply` restored the policy from code; `/info` returned the S3 message again.
+- **Lesson / prevention:** `/health` only checks that the process is alive, so dependency failures don't trip the ALB or alarms. Add a log-based alarm on `AccessDenied` (or a synthetic check of `/info`); make IAM changes only through Terraform PRs.
