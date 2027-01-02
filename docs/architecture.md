@@ -1,62 +1,48 @@
 # Architecture
 
+## Request path: how a user reaches the app
+
 ```mermaid
 flowchart LR
   user["User / browser"]
-  dev["Developer"]
+  alb["Application Load Balancer<br/>health check /health"]
+  ec2["EC2 instance<br/>Docker → gunicorn → Flask"]
+  s3cfg[("S3: config file")]
+  secret["SSM: SecureString secret"]
 
-  subgraph github["GitHub"]
-    repo["Repository: app + Terraform"]
-    apppipe["App pipeline<br/>build → scan gate → push → deploy → smoke test → record tag"]
-    infrapipe["Terraform pipeline<br/>PR: plan with read-only role<br/>merge: manual approval → apply"]
-  end
-
-  subgraph bootstrap["01-bootstrap (long-lived)"]
-    roles["IAM roles via OIDC<br/>deploy / plan / apply"]
-    ecr[("ECR: capstone-app<br/>scan on push")]
-    state[("S3: Terraform state<br/>+ lock file")]
-    release["SSM: release record<br/>deployed-tag"]
-    trail["CloudTrail<br/>→ S3 audit bucket"]
-  end
-
-  subgraph vpc["VPC: 2 public subnets across 2 AZs"]
-    alb["Application Load Balancer<br/>port 80"]
-    ec2["EC2 t3.micro<br/>Docker → gunicorn → Flask"]
-  end
-
-  subgraph appdata["App config"]
-    s3cfg[("S3: config file")]
-    secret["SSM: SecureString secret"]
-  end
-
-  subgraph obs["Observability"]
-    logs["CloudWatch Logs"]
-    alarms["Alarms: CPU, status check,<br/>ALB unhealthy targets"]
-    dash["CloudWatch dashboard"]
-    sns["SNS → email"]
-  end
-
-  dev -->|"push / pull request"| repo
-  repo --> apppipe
-  repo --> infrapipe
-  apppipe -->|"assume role (OIDC)"| roles
-  infrapipe -->|"assume role (OIDC)"| roles
-  apppipe -->|"push image"| ecr
-  apppipe -->|"SSM Run Command: deploy.sh"| ec2
-  apppipe -->|"write verified tag"| release
-  infrapipe -->|"read / lock state"| state
-  infrapipe -->|"create / update"| vpc
-
-  user -->|"HTTP"| alb
-  alb -->|"port 80 from ALB SG only<br/>health check /health"| ec2
-  ec2 -->|"pull image"| ecr
-  ec2 -->|"read tag at boot"| release
-  ec2 -->|"GetObject config/*"| s3cfg
-  ec2 -->|"GetParameter"| secret
-  ec2 -->|"awslogs driver"| logs
-  alarms --> sns
-  logs --> dash
-  alarms --> dash
+  user -->|"HTTP :80"| alb
+  alb -->|":80, ALB security group only"| ec2
+  ec2 -->|"GetObject (instance role)"| s3cfg
+  ec2 -->|"GetParameter (instance role)"| secret
 ```
 
-**How to read it:** the developer only pushes code. GitHub Actions does everything else using short-lived OIDC credentials (no stored keys). Users reach the app only through the load balancer; the instance accepts traffic from nothing else. Long-lived pieces (the image registry, Terraform state, audit trail, IAM roles, release record) live in `01-bootstrap`, so the app environment can be destroyed and rebuilt at any time.
+The instance accepts web traffic only from the load balancer, and it reads its config and secret with its IAM role. No credentials are stored on the server.
+
+## Delivery path: how code reaches AWS
+
+```mermaid
+flowchart TB
+  dev["Developer"] -->|"push / pull request"| repo["GitHub repo"]
+
+  subgraph app["App pipeline (03-app changes)"]
+    a1["Build + vulnerability scan gate"] --> a2["Push image to ECR"]
+    a2 --> a3["Deploy via SSM Run Command"]
+    a3 --> a4["Smoke test through ALB"]
+    a4 --> a5["Record tag in release record"]
+  end
+
+  subgraph infra["Terraform pipeline (02-terraform changes)"]
+    t1["Plan on PR (read-only role)"] --> t2["Merge → manual approval"]
+    t2 --> t3["Apply (apply role)"]
+  end
+
+  repo --> a1
+  repo --> t1
+```
+
+Both pipelines authenticate to AWS with GitHub OIDC, so there are no stored access keys.
+
+## Supporting pieces
+
+- **Long-lived layer (`01-bootstrap`):** ECR image registry, Terraform state bucket with locking, OIDC IAM roles (deploy / plan / apply), CloudTrail audit trail, and the release record. These survive when the app environment is destroyed.
+- **Observability:** container logs in CloudWatch Logs; alarms for CPU, instance status and unhealthy ALB targets, sent to email through SNS; one CloudWatch dashboard.
